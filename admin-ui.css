@@ -11,3 +11,8 @@
 .library-result{margin:8px 0 2px;font-size:.75rem;color:var(--muted)}
 .item.numbered-item{display:flex;align-items:flex-start;gap:9px}.project-number{flex:0 0 auto;min-width:29px;padding:5px 4px;border-radius:7px;background:#203345;color:#b1cbdc;text-align:center;font-weight:750;font-size:.76rem;line-height:1.2;font-variant-numeric:tabular-nums}.item.active .project-number{background:#315e52;color:#c0f6dc}.project-detail{flex:1;min-width:0}.project-title{display:block;overflow-wrap:anywhere}.project-detail small{line-height:1.35}
 @media(max-width:760px){.library-nav-count{padding:3px 4px;min-width:20px;font-size:.65rem}.nav-item[data-route=library]{gap:5px}}
+
+/* V2.4.2 — original NAKIXTECH logo */
+.brand-logo{display:block;flex:0 0 56px;width:56px;height:56px;object-fit:contain;background:transparent}
+@media(max-width:760px){.brand-logo{flex-basis:44px;width:44px;height:44px}.brand{gap:8px}}
+@media(max-width:360px){.brand-logo{flex-basis:38px;width:38px;height:38px}.brand{gap:6px}.topbar{padding-inline:10px}}

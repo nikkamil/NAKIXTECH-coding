@@ -2,10 +2,39 @@
 const $=id=>document.getElementById(id), say=s=>$('status').textContent=s;
 let db, rows=[], books=[], selected=null, busy=false;
 const fields=['title','board','category','description','filename','code'];
-function render(){const q=$('search').value.toLowerCase();$('list').replaceChildren();for(const r of rows.filter(r=>[r.title,r.board,r.category].join(' ').toLowerCase().includes(q))){const b=document.createElement('button');b.className='item'+(selected===r.id?' active':'');b.disabled=busy;b.textContent=r.title;const s=document.createElement('small');s.textContent=r.board+' • '+(r.published?'Published':'Draft')+' • '+(books.find(b=>b.id===r.book_id)?.title||'Percuma');b.append(s);b.onclick=()=>edit(r);$('list').append(b);}if(!$('list').children.length)$('list').textContent='Tiada coding.';$('stats').replaceChildren();for(const t of [`Total: ${rows.length}`,`Published: ${rows.filter(r=>r.published).length}`,`Draft: ${rows.filter(r=>!r.published).length}`]){const s=document.createElement('span');s.textContent=t;$('stats').append(s);}}
+function render(){
+ const q=$('search').value.trim().toLowerCase();
+ const visible=rows.map((r,i)=>({r,n:i+1})).filter(({r})=>[r.title,r.board,r.category].join(' ').toLowerCase().includes(q));
+ const total=rows.length, published=rows.filter(r=>r.published).length, draft=total-published;
+ $('libraryTotal').textContent=total; $('libraryPublished').textContent=published; $('libraryDraft').textContent=draft;
+ $('libraryNavCount').textContent=total; $('libraryNavCount').setAttribute('aria-label',total+' projek');
+ $('libraryResult').textContent=`Memaparkan ${visible.length} daripada ${total} projek`;
+ $('list').replaceChildren();
+ for(const {r,n} of visible){
+  const b=document.createElement('button');b.className='item numbered-item'+(selected===r.id?' active':'');b.disabled=busy;b.type='button';
+  const number=document.createElement('span');number.className='project-number';number.textContent=String(n).padStart(2,'0');
+  const detail=document.createElement('span');detail.className='project-detail';const title=document.createElement('span');title.className='project-title';title.textContent=r.title;
+  const meta=document.createElement('small');meta.textContent=r.board+' • '+(r.published?'Published':'Draft')+' • '+(books.find(b=>b.id===r.book_id)?.title||'Percuma');
+  detail.append(title,meta);b.append(number,detail);b.onclick=()=>edit(r);$('list').append(b);
+ }
+ if(!visible.length)$('list').textContent=q?'Tiada projek sepadan.':'Tiada coding.';
+ $('stats').replaceChildren();for(const t of [`Total: ${total}`,`Published: ${published}`,`Draft: ${draft}`]){const s=document.createElement('span');s.textContent=t;$('stats').append(s);}
+}
 function lock(b){busy=b;for(const id of ['save','new','logout'])$(id).disabled=b;$('delete').disabled=b||!selected;render();}
 function edit(r){selected=r?.id||null;for(const k of fields)$(k).value=r?.[k]??(k==='filename'?'Sketch.ino':'');$('book_id').value=r?(r.book_id||'free'):(books[0]?.id||'');$('published').checked=r?.published||false;$('editorTitle').textContent=r?'Edit coding':'Tambah coding';$('delete').disabled=!r||busy;$('qrpanel').hidden=!r?.published;$('qr').replaceChildren();if(r?.published){const u=new URL('index.html',location.href);u.searchParams.set('code',r.id);$('link').value=u.href;$('preview').href=u.href;$('downloadqr').disabled=true;if(window.QRCode&&u.protocol==='https:'){try{new QRCode($('qr'),{text:u.href,width:256,height:256,correctLevel:QRCode.CorrectLevel.M});$('downloadqr').disabled=false;}catch(e){say('QR gagal: '+e.message);}}else $('qr').textContent='QR tersedia selepas website diterbitkan melalui HTTPS dan library QR dimuat.';}render();}
-async function load(){const {data,error}=await db.from('experiments').select('*').order('title');if(error)throw error;rows=data;render();}
+async function load(){
+ // Fetch every page, including when Supabase limits the rows per response.
+ const all=[];let offset=0;const size=200;let expected=null;
+ for(;;){
+  const {data,error,count}=await db.from('experiments').select('*',{count:'exact'}).order('title').order('id').range(offset,offset+size-1);
+  if(error)throw error;
+  if(typeof count==='number')expected=count;
+  if(!data?.length){if(expected!==null&&offset<expected)throw Error('Senarai projek tidak lengkap. Cuba muat semula.');break;}
+  all.push(...data);offset+=data.length;
+  if(expected!==null&&offset>=expected)break;
+ }
+ rows=all;render();
+}
 async function authorize(){const {data,error}=await db.rpc('is_smartlab_admin');if(error||data!==true){throw Error('Akses admin ditolak. Login menggunakan akaun admin.');}await loadBooks();await load();$('login').hidden=true;$('dashboard').hidden=false;edit(null);await loadLicenses();}
 $('loginform').onsubmit=async e=>{e.preventDefault();const b=$('loginform').querySelector('button');b.disabled=true;try{if(!db)throw Error('Konfigurasi belum lengkap.');say('Login…');const {error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error)throw error;await authorize();say('Login berjaya.');}catch(e){say(e.message);}finally{$('password').value='';b.disabled=false;}};
 $('logout').onclick=async()=>{try{const {error}=await db.auth.signOut();if(error)throw error;location.reload();}catch(e){say(e.message);}};
